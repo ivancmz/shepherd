@@ -102,7 +102,14 @@ public sealed record SendParams
 
 public sealed record ReplyParams(string MessageId, string Body, List<FileRef>? Refs = null);
 
-public sealed record SendResult(string MessageId, string ThreadId, List<string> To);
+public sealed record SendResult(string MessageId, string ThreadId, List<string> To)
+{
+    /// <summary>
+    /// Recipients the broker cannot announce the message to right now (a Codex session that has
+    /// not used shepherd yet, so it has no thread). The mail waits in their inbox. Older brokers omit it.
+    /// </summary>
+    public List<string>? NotWoken { get; init; }
+}
 
 /// <summary>Marks messages read after the client surfaced them to the agent (Claude channel).</summary>
 public sealed record AckParams(List<string> MessageIds);

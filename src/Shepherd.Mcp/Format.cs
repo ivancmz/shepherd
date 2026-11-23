@@ -47,6 +47,7 @@ public static class Format
             if (a.Automatic) tags.Add("automatic name");
             if (a.Unread > 0) tags.Add($"{a.Unread} unread");
             if (a.HerdrPaneId is not null) tags.Add($"herdr {a.HerdrPaneId}");
+            if (a.Kind == AgentKinds.Codex && a.Online && !a.Wakeable) tags.Add("cannot be woken yet");
             sb.Append(CultureInfo.InvariantCulture, $"- {a.Address} [{string.Join(", ", tags)}]");
             if (a.Cwd is not null) sb.Append(CultureInfo.InvariantCulture, $" cwd {a.Cwd}");
             if (a.WaitingOn.Count > 0) sb.Append(CultureInfo.InvariantCulture, $" — waiting for a reply from {string.Join(", ", a.WaitingOn)}");

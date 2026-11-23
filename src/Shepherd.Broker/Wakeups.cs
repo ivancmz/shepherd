@@ -76,6 +76,20 @@ internal sealed class Wakeups
     /// <summary>True if this recipient can be woken by one of the strategies.</summary>
     public bool CanWake(AgentRow a) => Strategy(a) is not null;
 
+    /// <summary>Why <paramref name="a"/> cannot be woken now, or null if it can (for logs and the sender).</summary>
+    public string? WhyNot(AgentRow a)
+    {
+        if (CanWake(a) || HasWaiter(a.Address)) return null;
+        return a.Kind switch
+        {
+            AgentKinds.Codex when a.ThreadId is null => "Codex session without a thread yet (it has not called a shepherd tool)",
+            AgentKinds.Codex when a.Node == _brokerNode && _codex is null => "codex not found on the broker's PATH",
+            AgentKinds.Codex when PathMap.IsWslNode(a.Node) && (_wsl is null || a.Distro is null) => "Codex in WSL without a known distro",
+            AgentKinds.Claude => "Claude without a channel or a live herdr pane, and no Stop hook waiting now (the hook announces it when the turn ends)",
+            _ => "no wake-up strategy for this agent",
+        };
+    }
+
     /// <summary>
     /// Schedules a coalesced wake-up of <paramref name="address"/>. One loop per recipient: a burst
     /// within <see cref="CoalesceDelay"/> becomes one notice, and messages arriving while a notice

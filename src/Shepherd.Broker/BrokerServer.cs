@@ -576,8 +576,8 @@ public sealed class BrokerServer : IAsyncDisposable
         };
         _store.InsertMessage(msg, recipients);
         Audit("send", msg, recipients);
-        await DeliverAsync(msg, recipients).ConfigureAwait(false);
-        return Json.ToNode(new SendResult(id, id, recipients), ProtocolJson.Default.SendResult);
+        var notWoken = await DeliverAsync(msg, recipients).ConfigureAwait(false);
+        return Json.ToNode(new SendResult(id, id, recipients) { NotWoken = notWoken }, ProtocolJson.Default.SendResult);
     }
 
     private async Task<JsonNode> ReplyAsync(Connection conn, ReplyParams p)
@@ -603,8 +603,8 @@ public sealed class BrokerServer : IAsyncDisposable
         _store.InsertMessage(msg, recipients);
         _store.Advance(original.Id, from, RecipientStates.Answered);
         Audit("reply", msg, recipients);
-        await DeliverAsync(msg, recipients).ConfigureAwait(false);
-        return Json.ToNode(new SendResult(id, original.ThreadId, recipients), ProtocolJson.Default.SendResult);
+        var notWoken = await DeliverAsync(msg, recipients).ConfigureAwait(false);
+        return Json.ToNode(new SendResult(id, original.ThreadId, recipients) { NotWoken = notWoken }, ProtocolJson.Default.SendResult);
     }
 
     private JsonNode ReadInbox(Connection conn, ReadInboxParams p)
@@ -668,10 +668,12 @@ public sealed class BrokerServer : IAsyncDisposable
     /// pushed (its shim acks → read). Any other live recipient gets <c>message.new</c> so its next
     /// tool result mentions new mail, and every recipient without a channel is woken if possible
     /// (codex queue / herdr) with a fixed notice. Messages are already stored: a failed push or
-    /// wake-up never loses them.
+    /// wake-up never loses them. Returns the Codex recipients that cannot be announced now
+    /// (no thread yet), so the sender knows; null if there are none.
     /// </summary>
-    private async Task DeliverAsync(MessageRow msg, List<string> recipients)
+    private async Task<List<string>?> DeliverAsync(MessageRow msg, List<string> recipients)
     {
+        List<string>? notWoken = null;
         foreach (var r in recipients)
         {
             var hasChannel = false;
@@ -692,8 +694,15 @@ public sealed class BrokerServer : IAsyncDisposable
                 }
             }
             if (!hasChannel) _wakeups.Request(r);
-            Log($"msg {msg.Id[^8..]} {msg.Kind} {msg.From} -> {r}: {(hasChannel ? "pushed to channel" : live ? "online, wake-up requested" : "offline, wake-up requested")}");
+            var agent = hasChannel ? null : _store.GetAgent(r);
+            var why = agent is null || agent.Kind == AgentKinds.Human ? null : _wakeups.WhyNot(agent);
+            var where = live ? "online" : "offline";
+            Log($"msg {msg.Id[^8..]} {msg.Kind} {msg.From} -> {r}: {(hasChannel ? "pushed to channel" : why is null ? $"{where}, wake-up requested" : $"{where}, waits in the inbox")}");
+            if (why is null) continue;
+            Log($"cannot wake {r}: {why}");
+            if (agent!.Kind == AgentKinds.Codex) (notWoken ??= []).Add(r);
         }
+        return notWoken;
     }
 
     /// <summary>On (re)registration: push unread mail to a channel, or wake the agent.</summary>

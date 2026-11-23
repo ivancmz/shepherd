@@ -214,7 +214,7 @@ public sealed class McpServer : IAsyncDisposable
         var client = await _link.GetAsync(ct).ConfigureAwait(false);
         var r = await client.SendAsync(p, ct).ConfigureAwait(false);
         var waits = p.Kind == MessageKinds.Request ? " The answer will reach you as a reply." : "";
-        return $"Sent to {string.Join(", ", r.To)} (message_id {r.MessageId}, thread {r.ThreadId}).{waits}";
+        return $"Sent to {string.Join(", ", r.To)} (message_id {r.MessageId}, thread {r.ThreadId}).{waits}{NotWoken(r)}";
     }
 
     private async Task<string> ReplyAsync(JsonObject a, CancellationToken ct)
@@ -225,8 +225,13 @@ public sealed class McpServer : IAsyncDisposable
             Refs(a));
         var client = await _link.GetAsync(ct).ConfigureAwait(false);
         var r = await client.ReplyAsync(p, ct).ConfigureAwait(false);
-        return $"Reply sent to {string.Join(", ", r.To)} (message_id {r.MessageId}, thread {r.ThreadId}).";
+        return $"Reply sent to {string.Join(", ", r.To)} (message_id {r.MessageId}, thread {r.ThreadId}).{NotWoken(r)}";
     }
+
+    /// <summary>Tells the sender which Codex recipients will not be announced (no thread yet).</summary>
+    private static string NotWoken(SendResult r) => r.NotWoken is { Count: > 0 } n
+        ? $" Warning: {string.Join(", ", n)} cannot be woken yet (a Codex session that has not used shepherd), so it will not notice this message on its own. Ask the user to tell it to read its shepherd inbox."
+        : "";
 
     private async Task<string> ReadInboxAsync(JsonObject a, CancellationToken ct)
     {
