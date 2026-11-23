@@ -1,4 +1,5 @@
 using Shepherd.Broker;
+using Shepherd.Protocol;
 using Shepherd.Cli;
 
 namespace Shepherd.Tests;

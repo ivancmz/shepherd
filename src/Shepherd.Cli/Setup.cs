@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Shepherd.Broker;
+using Shepherd.Protocol;
 
 namespace Shepherd.Cli;
 

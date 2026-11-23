@@ -1,6 +1,6 @@
 # ADR-0008: El nombre sigue a la sesión
 
-- Estado: **Aceptada**. Los puntos 1 y 2 están ampliados por [ADR-0013](0013-el-panel-de-herdr-conserva-el-nombre.md)
+- Estado: **Aceptada**. Los puntos 1 y 2 están ampliados por [ADR-0013](0013-el-panel-de-herdr-conserva-el-nombre.md); el punto 5 también se aplica al hilo que se obtiene de herdr ([ADR-0014](0014-el-hilo-de-codex-sale-de-herdr.md))
 - Fecha: 2026-11-16
 - Sustituye: los puntos 1 (nombre automático) y 3 de [ADR-0003](0003-identidad-y-nombres.md)
 - Relacionadas: [ADR-0002](0002-entrega-y-despertar.md), [ADR-0005](0005-protocolo-de-nodo.md)

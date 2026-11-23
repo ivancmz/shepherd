@@ -87,7 +87,7 @@ public sealed class BrokerServer : IAsyncDisposable
         var herdr = options.HerdrPath ?? ToolPaths.Herdr();
         Log($"wake-ups: codex={(string.IsNullOrEmpty(codex) ? "unavailable" : codex)}, herdr={(string.IsNullOrEmpty(herdr) ? "unavailable" : herdr)}");
         var wsl = options.WslPath ?? (OperatingSystem.IsWindows() ? Path.Combine(Environment.SystemDirectory, "wsl.exe") : "");
-        _wakeups = new Wakeups(_store, options.Runner ?? new ProcessRunner(), a => _live.ContainsKey(a), Log, options.Node,
+        _wakeups = new Wakeups(_store, options.Runner ?? BrokerRunners.Process(), a => _live.ContainsKey(a), Log, options.Node,
             string.IsNullOrEmpty(codex) ? null : codex, string.IsNullOrEmpty(herdr) ? null : herdr,
             string.IsNullOrEmpty(wsl) ? null : wsl, options.Wake, _stop.Token);
         _token = LoadOrCreateToken(options.DataDir);
@@ -497,7 +497,7 @@ public sealed class BrokerServer : IAsyncDisposable
         var address = RequireRegistered(conn);
         if (p.ThreadId is not { } thread)
         {
-            _store.Touch(address);
+            _store.Touch(address, herdrPaneId: p.HerdrPaneId);
             return new JsonObject();
         }
 
@@ -513,7 +513,11 @@ public sealed class BrokerServer : IAsyncDisposable
             if (me is { Kind: AgentKinds.Codex, Automatic: true } && previous is not null
                 && _live.TryGetValue(address, out var cur) && ReferenceEquals(cur, conn))
             {
-                _store.UpsertAgent(me with { Address = previous.Address, Name = previous.Name, Automatic = previous.Automatic, ThreadId = thread });
+                _store.UpsertAgent(me with
+                {
+                    Address = previous.Address, Name = previous.Name, Automatic = previous.Automatic, ThreadId = thread,
+                    HerdrPaneId = p.HerdrPaneId ?? me.HerdrPaneId,
+                });
                 _store.MoveMail(address, previous.Address);
                 _store.DeleteAgent(address);
                 _live.TryRemove(address, out _);
@@ -526,7 +530,7 @@ public sealed class BrokerServer : IAsyncDisposable
             else
             {
                 changed = me?.ThreadId != thread;
-                _store.Touch(address, thread);
+                _store.Touch(address, thread, p.HerdrPaneId);
             }
             // A thread belongs to one row only.
             foreach (var o in others.Where(a => a.Address != address)) _store.ClearThread(o.Address);

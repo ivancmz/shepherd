@@ -72,7 +72,9 @@ public sealed record RegisterParams
 public sealed record RegisterResult(string Name, string Address, bool Automatic, string? Notice = null);
 
 /// <summary>Late identity details, e.g. the Codex thread id seen in the first tools/call.</summary>
-public sealed record IdentifyParams(string? ThreadId);
+/// <param name="ThreadId">The Codex thread, from <c>_meta</c> or from herdr (ADR-0014).</param>
+/// <param name="HerdrPaneId">The herdr pane the shim found it runs in (ADR-0014). Older brokers ignore it.</param>
+public sealed record IdentifyParams(string? ThreadId, string? HerdrPaneId = null);
 
 /// <summary>
 /// The agent's name after <c>identify</c>: a Codex session that resumes a known thread gets back

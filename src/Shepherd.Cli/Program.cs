@@ -149,7 +149,8 @@ internal static class Program
             file.Write(s);
         }
         Log($"shim {typeof(Program).Assembly.GetName().Version?.ToString(3)} started ({Environment.ProcessPath}); node {Names.LocalNode()}");
-        await using var server = new McpServer(stdin, stdout, ct => BrokerClient.ConnectAsync("mcp", ct), Log);
+        await using var server = new McpServer(stdin, stdout, ct => BrokerClient.ConnectAsync("mcp", ct), Log,
+            herdrLookup: HerdrPanes.ForThisProcess());
         await server.RunAsync();
         return 0;
     }

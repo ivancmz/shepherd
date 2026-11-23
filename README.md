@@ -364,7 +364,7 @@ Common problems:
 | Symptom | Cause and fix |
 |---|---|
 | `shepherd` is not recognised after `setup` | The new PATH only applies to new terminals: open another one |
-| A Codex does not wake up | It has no thread yet. Start it with `--prompt` or write it a first message |
+| A Codex does not wake up | It has no thread yet. Start it with `--prompt` or write it a first message. Inside herdr, shepherd picks the thread up from the pane within 30 s once there is one. `send` warns the sender and `list_agents` shows `cannot be woken yet` |
 | A Claude does not wake up | It was started without `launch` and outside herdr: it has no channel. It will read the message when it calls `read_inbox` |
 | `register` fails | Another live session uses that name. Check `shepherd agents` |
 | The WSL agent does not show up | Firewall or network: see [WSL](#wsl) |
@@ -372,7 +372,13 @@ Common problems:
 
 ## Working alongside herdr
 
-shepherd does not need herdr (a terminal multiplexer for agents), but the two get along: herdr manages panes and starts agents, shepherd carries the messages. `shepherd launch` can be used as a pane's command, `--auto-confirm` accepts the channels warning inside a pane, and `list_agents` shows each agent's pane. The rule `setup` adds asks agents to use shepherd instead of `herdr agent prompt` to talk to each other.
+shepherd does not need herdr (a terminal multiplexer for agents), but the two get along: herdr manages panes and starts agents, shepherd carries the messages. `shepherd launch` can be run in a pane's shell, `--auto-confirm` accepts the channels warning inside a pane, and `list_agents` shows each agent's pane. A Codex in a herdr pane gets its thread from the pane, so it can be woken without having used shepherd first, and a session herdr restores gets its name back. The rule `setup` adds asks agents to use shepherd instead of `herdr agent prompt` to talk to each other.
+
+`herdr agent start --kind codex` always runs `codex` itself, not `shepherd launch`. Pass the launcher's options after `--`, and run it from another pane (the target pane must be idle at its shell prompt):
+
+```powershell
+herdr agent start dev --kind codex --pane w1:p2 -- -c 'mcp_servers.shepherd.env.SHEPHERD_NAME="dev"' "You are dev. Read your shepherd inbox."
+```
 
 ## Uninstalling
 
@@ -417,6 +423,7 @@ The design decisions are in the ADRs:
 | [0011](docs/adr/0011-conservacion-de-la-auditoria.md) | Audit log retention |
 | [0012](docs/adr/0012-despertar-a-claude-con-el-hook-stop.md) | Waking Claude with the `Stop` hook |
 | [0013](docs/adr/0013-el-panel-de-herdr-conserva-el-nombre.md) | A new session in a herdr pane inherits its name |
+| [0014](docs/adr/0014-el-hilo-de-codex-sale-de-herdr.md) | A Codex in herdr gets its thread from its pane |
 
 ## License
 

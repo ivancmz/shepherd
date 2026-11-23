@@ -1,6 +1,6 @@
 # ADR-0007: Lanzador, configuración global y convivencia con herdr
 
-- Estado: **Aceptada**
+- Estado: **Aceptada**. Lo que dice de usar `shepherd launch` como comando de `herdr agent start` está corregido por [ADR-0014](0014-el-hilo-de-codex-sale-de-herdr.md)
 - Fecha: 2026-11-13
 - Relacionadas: [ADR-0002](0002-entrega-y-despertar.md), [ADR-0003](0003-identidad-y-nombres.md), [ADR-0004](0004-broker-local.md)
 

@@ -21,6 +21,13 @@ internal sealed class BrokerLink : IAsyncDisposable
     private AgentIdentity? _identity;
     private string? _requestedName;
     private string? _threadId;
+    private string? _herdrPane;
+
+    /// <summary>Finds this Codex session's herdr pane and thread (ADR-0014); null where it does not apply.</summary>
+    public Func<CancellationToken, Task<HerdrPanes.Match?>>? HerdrLookup { get; init; }
+
+    /// <summary>How often a Codex without a thread asks herdr again (ADR-0014). Tests shorten it.</summary>
+    public TimeSpan HerdrEvery { get; init; } = TimeSpan.FromSeconds(30);
 
     public BrokerLink(Func<CancellationToken, Task<BrokerClient>> connect, Action<string> log)
     {
@@ -41,6 +48,39 @@ internal sealed class BrokerLink : IAsyncDisposable
         _identity = identity;
         _requestedName = identity.RequestedName;
         _ = Task.Run(ConnectLoopAsync);
+        if (identity.Kind == AgentKinds.Codex && HerdrLookup is not null) _ = Task.Run(HerdrLoopAsync);
+    }
+
+    /// <summary>
+    /// ADR-0014: until the session has a thread (from herdr or from <c>_meta</c>), ask herdr for
+    /// this Codex's pane and the thread herdr knows for it. Stops as soon as there is a thread.
+    /// </summary>
+    private async Task HerdrLoopAsync()
+    {
+        var reported = false;
+        while (!_cts.IsCancellationRequested && _threadId is null)
+        {
+            try
+            {
+                if (await HerdrLookup!(_cts.Token).ConfigureAwait(false) is { ThreadId: { } thread } match && _threadId is null)
+                {
+                    _log($"herdr pane {match.PaneId} has thread {thread}");
+                    await ObserveThreadIdAsync(thread, _cts.Token, match.PaneId).ConfigureAwait(false);
+                }
+            }
+            catch (OperationCanceledException) when (_cts.IsCancellationRequested)
+            {
+                return;
+            }
+            catch (Exception ex)
+            {
+                if (!reported) _log($"herdr lookup failed (retrying every {HerdrEvery.TotalSeconds:0} s): {ex.Message}");
+                reported = true;
+            }
+            if (_threadId is not null) return;
+            try { await Task.Delay(HerdrEvery, _cts.Token).ConfigureAwait(false); }
+            catch (OperationCanceledException) { return; }
+        }
     }
 
     /// <summary>The connected, registered client, waiting briefly if a reconnect is in progress.</summary>
@@ -67,13 +107,17 @@ internal sealed class BrokerLink : IAsyncDisposable
         return r;
     }
 
-    /// <summary>Records the Codex thread id the first time it is seen (ADR-0003).</summary>
-    public async Task ObserveThreadIdAsync(string threadId, CancellationToken ct)
+    /// <summary>
+    /// Records the Codex thread id the first time it is seen (ADR-0003), from <c>_meta</c> or from
+    /// herdr with its pane (ADR-0014). A later different thread from <c>_meta</c> replaces it.
+    /// </summary>
+    public async Task ObserveThreadIdAsync(string threadId, CancellationToken ct, string? herdrPane = null)
     {
-        if (threadId == _threadId) return;
+        if (threadId == _threadId && (herdrPane is null || herdrPane == _herdrPane)) return;
         _threadId = threadId;
+        if (herdrPane is not null) _herdrPane = herdrPane;
         var client = await GetAsync(ct).ConfigureAwait(false);
-        Adopt(await client.IdentifyAsync(new IdentifyParams(threadId), ct).ConfigureAwait(false));
+        Adopt(await client.IdentifyAsync(new IdentifyParams(threadId, _herdrPane), ct).ConfigureAwait(false));
     }
 
     /// <summary>A Codex session that resumes a known thread gets its previous name back (ADR-0008).</summary>
@@ -104,7 +148,7 @@ internal sealed class BrokerLink : IAsyncDisposable
                 client.Peer.StartKeepAlive(Endpoints.KeepAliveInterval, Endpoints.KeepAliveTimeout);
 
                 await RegisterAsync(client).ConfigureAwait(false);
-                if (_threadId is { } tid) Adopt(await client.IdentifyAsync(new IdentifyParams(tid), _cts.Token).ConfigureAwait(false));
+                if (_threadId is { } tid) Adopt(await client.IdentifyAsync(new IdentifyParams(tid, _herdrPane), _cts.Token).ConfigureAwait(false));
 
                 _client = client;
                 Volatile.Read(ref _ready).TrySetResult(client);

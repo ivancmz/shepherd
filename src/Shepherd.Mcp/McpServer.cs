@@ -39,12 +39,14 @@ public sealed class McpServer : IAsyncDisposable
     private volatile bool _initialized;
 
     /// <param name="connect">How to reach the broker: <see cref="BrokerClient.ConnectAsync"/> in production.</param>
-    public McpServer(Stream input, Stream output, Func<CancellationToken, Task<BrokerClient>> connect, Action<string> log, Func<string, string?>? env = null)
+    /// <param name="herdrLookup">Finds a Codex session's herdr pane and thread (ADR-0014); null disables it.</param>
+    public McpServer(Stream input, Stream output, Func<CancellationToken, Task<BrokerClient>> connect, Action<string> log,
+        Func<string, string?>? env = null, Func<CancellationToken, Task<HerdrPanes.Match?>>? herdrLookup = null)
     {
         _log = log;
         _env = env ?? Environment.GetEnvironmentVariable;
         _peer = new RpcPeer(new LineChannel(input, output), "mcp") { Log = log, OnRequest = HandleAsync, OnNotification = OnClientNotificationAsync };
-        _link = new BrokerLink(connect, log) { OnMessage = OnMessageAsync };
+        _link = new BrokerLink(connect, log) { OnMessage = OnMessageAsync, HerdrLookup = herdrLookup };
     }
 
     /// <summary>Serves until stdin closes.</summary>

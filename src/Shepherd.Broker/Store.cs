@@ -112,14 +112,15 @@ internal sealed class Store : IDisposable
         }
     }
 
-    public void Touch(string address, string? threadId = null)
+    public void Touch(string address, string? threadId = null, string? herdrPaneId = null)
     {
         lock (_lock)
         {
             using var cmd = NewCommand();
-            cmd.CommandText = "UPDATE agents SET last_seen=$now, thread_id=COALESCE($thread, thread_id) WHERE address=$a";
+            cmd.CommandText = "UPDATE agents SET last_seen=$now, thread_id=COALESCE($thread, thread_id), herdr_pane_id=COALESCE($pane, herdr_pane_id) WHERE address=$a";
             cmd.Parameters.AddWithValue("$now", Now());
             cmd.Parameters.AddWithValue("$thread", (object?)threadId ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("$pane", (object?)herdrPaneId ?? DBNull.Value);
             cmd.Parameters.AddWithValue("$a", address);
             cmd.ExecuteNonQuery();
         }

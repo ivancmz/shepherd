@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.Text;
 
-namespace Shepherd.Broker;
+namespace Shepherd.Protocol;
 
 public sealed record CommandResult(int ExitCode, string Stdout, string Stderr)
 {
